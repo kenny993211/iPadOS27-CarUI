@@ -1,0 +1,35 @@
+name: Build Uber Driver Assistant
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "uber-assistant-v1" ]
+    paths:
+      - "uberassistant/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/uber-assistant.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Build assistant APK
+        run: gradle :uberassistant:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Uber-Driver-Assistant-V1
+          path: uberassistant/build/outputs/apk/debug/uberassistant-debug.apk
+          retention-days: 14
