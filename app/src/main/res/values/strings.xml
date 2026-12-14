@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back_service_description">允許車載主畫面使用底部返回按鈕執行系統返回操作。只用於你主動點擊返回按鈕時。</string>
+</resources>
