@@ -135,6 +135,18 @@ class MainActivity : Activity() {
         private fun rounded(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, alpha: Int = 255) {
             val p = paint(color).apply { this.alpha = alpha }
             c.drawRoundRect(x, y, x + w, y + h, r, r, p)
+            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.2f
+                this.color = Color.WHITE
+                this.alpha = (alpha * 0.34f).toInt().coerceIn(18, 92)
+            }
+            c.drawRoundRect(x + 1f, y + 1f, x + w - 1f, y + h - 1f, r, r, edge)
+            val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(x, y, x, y + h * 0.55f,
+                    intArrayOf(0x24FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+            }
+            c.drawRoundRect(x + 3f, y + 3f, x + w - 3f, y + h * 0.55f, r - 3f, r - 3f, sheen)
         }
 
         private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE, bold: Boolean = false) {
@@ -162,35 +174,47 @@ class MainActivity : Activity() {
             c.save()
             c.scale(width / 2000f, height / 1200f)
 
-            val bg = Paint(3).apply {
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, 0f, 2000f, 1200f,
-                    intArrayOf(Color.rgb(12, 25, 62), Color.rgb(36, 63, 135), Color.rgb(95, 66, 137)),
-                    null, Shader.TileMode.CLAMP)
+                    intArrayOf(Color.rgb(13, 20, 47), Color.rgb(37, 49, 91),
+                        Color.rgb(88, 65, 116), Color.rgb(24, 37, 72)),
+                    floatArrayOf(0f, 0.38f, 0.72f, 1f), Shader.TileMode.CLAMP)
             }
             c.drawRect(0f, 0f, 2000f, 1200f, bg)
-            val glow = Paint(3).apply {
-                shader = RadialGradient(1450f, 350f, 850f,
-                    intArrayOf(0x8859A8FF.toInt(), 0x0059A8FF), null, Shader.TileMode.CLAMP)
+            val aurora = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(1530f, 180f, 980f,
+                    intArrayOf(0xA46CA8FF.toInt(), 0x446C8DFF, 0x006C8DFF),
+                    floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
             }
-            c.drawRect(0f, 0f, 2000f, 1200f, glow)
+            c.drawRect(0f, 0f, 2000f, 1200f, aurora)
+            val violet = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(300f, 1040f, 880f,
+                    intArrayOf(0x775B78D8, 0x005B78D8), null, Shader.TileMode.CLAMP)
+            }
+            c.drawRect(0f, 0f, 2000f, 1200f, violet)
+            val bloom = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(1080f, 600f, 760f,
+                    intArrayOf(0x33F3D5FF, 0x00F3D5FF), null, Shader.TileMode.CLAMP)
+            }
+            c.drawRect(0f, 0f, 2000f, 1200f, bloom)
 
             val time = SimpleDateFormat("HH:mm", hk).format(Date())
             val date = SimpleDateFormat("M月d日 EEEE", hk).format(Date())
             label(c, time, 65f, 58f, 30f, bold = true)
-            label(c, "控制中心  ⌄", 1650f, 58f, 25f, bold = true)
+            label(c, "控制中心  ⌄", 1650f, 58f, 25f, 0xFFF4F2FF.toInt(), true)
 
-            rounded(c, 62f, 105f, 650f, 270f, 42f, 0xFF253B70.toInt(), 155)
+            rounded(c, 62f, 105f, 650f, 270f, 42f, 0xFFB9C9F4.toInt(), 54)
             label(c, date, 105f, 165f, 27f, 0xFFDCE8FF.toInt(), true)
-            label(c, "你好，歡迎使用", 105f, 235f, 49f, bold = true)
+            label(c, "你好，歡迎使用", 105f, 235f, 49f, 0xFFFFFFFF.toInt(), true)
             label(c, "今日行程，一目了然。", 105f, 290f, 25f, 0xFFDCE8FF.toInt())
 
-            rounded(c, 740f, 105f, 520f, 270f, 42f, 0xFF263D72.toInt(), 150)
+            rounded(c, 740f, 105f, 520f, 270f, 42f, 0xFFD5C9F5.toInt(), 52)
             label(c, "天氣", 785f, 160f, 25f, 0xFFDCE8FF.toInt(), true)
             label(c, "☀", 790f, 270f, 90f, 0xFFFFD76A.toInt())
             label(c, "--°", 900f, 255f, 76f, bold = true)
             label(c, "天氣資料未連接", 905f, 305f, 25f, 0xFFDCE8FF.toInt())
 
-            rounded(c, 1288f, 105f, 650f, 270f, 42f, 0xFF263D72.toInt(), 150)
+            rounded(c, 1288f, 105f, 650f, 270f, 42f, 0xFFB8C9F5.toInt(), 55)
             label(c, "快速設定", 1335f, 160f, 25f, 0xFFDCE8FF.toInt(), true)
             label(c, "網絡       藍牙       系統設定", 1335f, 230f, 27f)
             label(c, "點擊右上角可開啟系統設定", 1335f, 285f, 22f, 0xFFDCE8FF.toInt())
@@ -212,8 +236,8 @@ class MainActivity : Activity() {
                 c.drawText(title, x + 56f, y + 150f, p)
             }
 
-            rounded(c, 365f, 900f, 1270f, 155f, 48f, 0xFFCBD9F4.toInt(), 75)
-            rounded(c, 370f, 905f, 1260f, 145f, 44f, 0xFF172544.toInt(), 105)
+            rounded(c, 365f, 900f, 1270f, 155f, 48f, 0xFFEAF0FF.toInt(), 92)
+            rounded(c, 370f, 905f, 1260f, 145f, 44f, 0xFFCBD8F4.toInt(), 42)
             val dock = apps.take(6)
             dock.forEachIndexed { i, app ->
                 val x = 430f + i * 195f
@@ -223,14 +247,14 @@ class MainActivity : Activity() {
                 c.restore()
             }
             // Bottom system control strip
-            rounded(c, 540f, 1065f, 920f, 112f, 38f, 0xFFCBD9F4.toInt(), 70)
-            rounded(c, 548f, 1072f, 904f, 98f, 34f, 0xFF172544.toInt(), 150)
-            label(c, "⌂  主畫面", 605f, 1134f, 27f, bold = true)
-            label(c, "‹  返回", 815f, 1134f, 27f, bold = true)
-            label(c, "−", 1055f, 1134f, 38f, bold = true)
-            label(c, "音量", 1120f, 1134f, 23f)
-            label(c, "+", 1230f, 1134f, 38f, bold = true)
-            label(c, "設定", 1350f, 1134f, 25f, bold = true)
+            rounded(c, 540f, 1065f, 920f, 112f, 38f, 0xFFE8EDFF.toInt(), 100)
+            rounded(c, 548f, 1072f, 904f, 98f, 34f, 0xFF9EADD4.toInt(), 65)
+            label(c, "⌂  主畫面", 605f, 1134f, 27f, 0xFFFFFFFF.toInt(), true)
+            label(c, "‹  返回", 815f, 1134f, 27f, 0xFFFFFFFF.toInt(), true)
+            label(c, "−", 1055f, 1134f, 38f, 0xFFFFFFFF.toInt(), true)
+            label(c, "音量", 1120f, 1134f, 23f, 0xFFFFFFFF.toInt())
+            label(c, "+", 1230f, 1134f, 38f, 0xFFFFFFFF.toInt(), true)
+            label(c, "設定", 1350f, 1134f, 25f, 0xFFFFFFFF.toInt(), true)
 
             if (controlCenter) {
                 rounded(c, 1240f, 95f, 700f, 850f, 48f, 0xFF101D38.toInt(), 235)
