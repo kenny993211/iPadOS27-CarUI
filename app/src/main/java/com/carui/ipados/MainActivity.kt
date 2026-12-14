@@ -7,6 +7,8 @@ import android.content.pm.ResolveInfo
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.provider.Settings
+import android.media.AudioManager
+import android.accessibilityservice.AccessibilityService
 import android.view.*
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -15,6 +17,21 @@ import java.util.Locale
 import kotlin.math.abs
 
 class MainActivity : Activity() {
+    private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+    private fun changeVolume(up: Boolean) {
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+            if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+    }
+    private fun goHome() {
+        try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
+        catch (_: Exception) { Toast.makeText(this, "未能返回主畫面", Toast.LENGTH_SHORT).show() }
+    }
+    private fun goBack() {
+        if (!BackAccessibilityService.performBack()) {
+            Toast.makeText(this, "請先在無障礙設定啟用「車載主畫面返回服務」", Toast.LENGTH_LONG).show()
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -63,6 +80,7 @@ class MainActivity : Activity() {
         private var page = 0
         private var downX = 0f
         private var downY = 0f
+        private var controlCenter = false
         private val pages = maxOf(1, (apps.size + 11) / 12)
         private val hk = Locale("zh", "HK")
 
@@ -113,7 +131,7 @@ class MainActivity : Activity() {
             val time = SimpleDateFormat("HH:mm", hk).format(Date())
             val date = SimpleDateFormat("M月d日 EEEE", hk).format(Date())
             label(c, time, 65f, 58f, 30f, bold = true)
-            label(c, "Wi-Fi  ·  藍牙  ·  音量", 1590f, 58f, 25f, bold = true)
+            label(c, "控制中心  ⌄", 1650f, 58f, 25f, bold = true)
 
             rounded(c, 62f, 105f, 650f, 270f, 42f, 0xFF253B70.toInt(), 155)
             label(c, date, 105f, 165f, 27f, 0xFFDCE8FF.toInt(), true)
@@ -158,10 +176,35 @@ class MainActivity : Activity() {
                 app.icon.draw(c)
                 c.restore()
             }
-            val pageText = (1..pages).joinToString("   ") { if (it - 1 == page) "●" else "○" }
-            val pp = paint(0xFFEAF0FF.toInt(), 22f).apply { textAlign = Paint.Align.CENTER }
-            c.drawText(pageText, 1000f, 1120f, pp)
-            label(c, "點擊圖示開啟程式  ·  左右滑動切換頁面", 720f, 1160f, 22f, 0xFFEAF0FF.toInt())
+            // Bottom system control strip
+            rounded(c, 540f, 1065f, 920f, 112f, 38f, 0xFFCBD9F4.toInt(), 70)
+            rounded(c, 548f, 1072f, 904f, 98f, 34f, 0xFF172544.toInt(), 150)
+            label(c, "⌂  主畫面", 605f, 1134f, 27f, bold = true)
+            label(c, "‹  返回", 815f, 1134f, 27f, bold = true)
+            label(c, "−", 1055f, 1134f, 38f, bold = true)
+            label(c, "音量", 1120f, 1134f, 23f)
+            label(c, "+", 1230f, 1134f, 38f, bold = true)
+            label(c, "設定", 1350f, 1134f, 25f, bold = true)
+
+            if (controlCenter) {
+                rounded(c, 1240f, 95f, 700f, 850f, 48f, 0xFF101D38.toInt(), 235)
+                rounded(c, 1255f, 110f, 670f, 820f, 42f, 0xFF8199C7.toInt(), 48)
+                label(c, "控制中心", 1310f, 175f, 42f, bold = true)
+                label(c, "連線與系統快捷設定", 1310f, 225f, 24f, 0xFFDCE8FF.toInt())
+                rounded(c, 1305f, 270f, 270f, 145f, 28f, 0xFF385A91.toInt(), 180)
+                label(c, "Wi-Fi／網絡", 1340f, 330f, 27f, bold = true)
+                label(c, "開啟網絡設定", 1340f, 375f, 22f)
+                rounded(c, 1600f, 270f, 270f, 145f, 28f, 0xFF385A91.toInt(), 180)
+                label(c, "藍牙", 1640f, 330f, 27f, bold = true)
+                label(c, "開啟藍牙設定", 1640f, 375f, 22f)
+                rounded(c, 1305f, 450f, 565f, 145f, 28f, 0xFF385A91.toInt(), 180)
+                label(c, "音量控制", 1340f, 505f, 27f, bold = true)
+                label(c, "使用底部 −／+ 調整媒體音量", 1340f, 555f, 23f)
+                rounded(c, 1305f, 630f, 565f, 125f, 28f, 0xFF385A91.toInt(), 180)
+                label(c, "螢幕亮度", 1340f, 685f, 27f, bold = true)
+                label(c, "前往系統顯示設定調整", 1340f, 730f, 23f)
+                label(c, "點擊面板以外位置關閉", 1340f, 850f, 22f, 0xFFDCE8FF.toInt())
+            }
             c.restore()
         }
 
@@ -175,14 +218,36 @@ class MainActivity : Activity() {
             }
             if (e.action == MotionEvent.ACTION_UP) {
                 val dx = e.x - downX
-                if (abs(dx) > 80f) {
+                if (abs(dx) > 80f && downY < height * 0.88f) {
                     page = if (dx < 0) (page + 1) % pages else (page - 1 + pages) % pages
                     invalidate()
                     return true
                 }
                 val x = e.x / sx
                 val y = e.y / sy
-                if (y in 420f..880f) {
+                if (y >= 1060f) {
+                    when {
+                        x in 580f..790f -> goHome()
+                        x in 790f..1010f -> goBack()
+                        x in 1020f..1110f -> changeVolume(false)
+                        x in 1200f..1300f -> changeVolume(true)
+                        x in 1300f..1500f -> try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+                    }
+                } else if (controlCenter) {
+                    if (x in 1300f..1580f && y in 250f..430f) {
+                        try {
+                            if (android.os.Build.VERSION.SDK_INT >= 29) startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+                            else startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                        } catch (_: Exception) { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                    } else if (x in 1580f..1900f && y in 250f..430f) {
+                        try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
+                    } else if (x in 1300f..1900f && y in 610f..780f) {
+                        try { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) } catch (_: Exception) {}
+                    } else { controlCenter = false; invalidate() }
+                } else if (x > 1500f && y < 390f) {
+                    controlCenter = true
+                    invalidate()
+                } else if (y in 420f..880f) {
                     val col = ((x - 145f) / 285f).toInt()
                     val row = ((y - 450f) / 205f).toInt()
                     if (col in 0..5 && row in 0..1) {
@@ -192,9 +257,7 @@ class MainActivity : Activity() {
                 } else if (y in 900f..1060f) {
                     val col = ((x - 430f) / 195f).toInt()
                     if (col in 0..5 && col < apps.size) launch(apps[col])
-                } else if (x > 1280f && y < 390f) {
-                    try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
-                }
+
                 return true
             }
             return true
