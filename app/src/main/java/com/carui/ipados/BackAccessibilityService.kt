@@ -19,6 +19,6 @@ class BackAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var active: BackAccessibilityService? = null
-        fun performBack(): Boolean = active?.performGlobalAction(GLOBAL_ACTION_BACK) ?: false
+        fun performBack(): Boolean = active?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) ?: false
     }
 }
