@@ -21,15 +21,25 @@ class MainActivity : Activity() {
     private fun changeVolume(up: Boolean) {
         val stream = AudioManager.STREAM_MUSIC
         val before = audio.getStreamVolume(stream)
-        audio.adjustStreamVolume(
-            stream,
-            if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-            AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND
-        )
+        val direction = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        try {
+            audio.adjustSuggestedStreamVolume(
+                direction,
+                AudioManager.USE_DEFAULT_STREAM_TYPE,
+                AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND
+            )
+        } catch (_: Exception) {
+            audio.adjustStreamVolume(stream, direction,
+                AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND)
+        }
         val after = audio.getStreamVolume(stream)
         val max = audio.getStreamMaxVolume(stream)
-        Toast.makeText(this, "媒體音量：$after / $max" +
-            if (after == before) "（數值未改變）" else "", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this,
+            (if (up) "音量＋已觸發" else "音量－已觸發") +
+                "｜媒體音量 $after/$max" +
+                if (after == before) "（媒體音量未變）" else "（已變更）",
+            Toast.LENGTH_SHORT
+        ).show()
     }
     private fun goHome() {
         // Stay inside this launcher; do not hand off to the factory HOME app.
@@ -48,10 +58,16 @@ class MainActivity : Activity() {
     }
 
     private fun goBack() {
-        val canvas = homeCanvas
-        if (canvas != null) {
-            canvas.showHome()
-            canvas.invalidate()
+        // Accessibility service is now enabled on the user's head unit:
+        // perform a true system-wide Back first, with an in-app fallback.
+        val performed = BackAccessibilityService.performBack()
+        if (!performed) {
+            val canvas = homeCanvas
+            if (canvas != null) {
+                canvas.showHome()
+                canvas.invalidate()
+            }
+            Toast.makeText(this, "系統返回服務未連線，已返回主畫面", Toast.LENGTH_SHORT).show()
         }
     }
     private var homeCanvas: HomeCanvas? = null
