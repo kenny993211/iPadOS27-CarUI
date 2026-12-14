@@ -2,9 +2,16 @@ package com.carui.ipados
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.graphics.*
+import android.graphics.drawable.Drawable
+import android.provider.Settings
 import android.view.*
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 
 class MainActivity : Activity() {
@@ -19,109 +26,175 @@ class MainActivity : Activity() {
         setContentView(HomeCanvas())
     }
 
+    private data class AppEntry(val title: String, val packageName: String, val icon: Drawable)
+
+    private fun loadApps(): List<AppEntry> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(intent, 0)
+            .mapNotNull { info ->
+                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                val raw = info.loadLabel(packageManager)?.toString() ?: pkg
+                AppEntry(localize(raw, pkg), pkg, info.loadIcon(packageManager))
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.title.lowercase(Locale.ROOT) }
+    }
+
+    private fun localize(raw: String, pkg: String): String {
+        val s = (raw + " " + pkg).lowercase(Locale.ROOT)
+        return when {
+            "google maps" in s || "maps" in s || "地圖" in raw -> "地圖"
+            "spotify" in s || "music" in s || "音樂" in raw -> "音樂"
+            "bluetooth" in s || "藍牙" in raw -> "藍牙"
+            "radio" in s || "收音機" in raw -> "收音機"
+            "camera" in s || "相機" in raw -> "相機"
+            "calendar" in s || "日曆" in raw -> "日曆"
+            "file" in s || "檔案" in raw -> "檔案管理"
+            "setting" in s || "設定" in raw -> "設定"
+            "phone" in s || "電話" in raw || "dialer" in s -> "電話"
+            "photo" in s || "gallery" in s || "相簿" in raw -> "相簿"
+            "carlink" in s || "car link" in s -> "車機互聯"
+            else -> raw
+        }
+    }
+
     inner class HomeCanvas : View(this@MainActivity) {
-        private val apps = listOf(
-            Triple("Maps","➤", Color.rgb(45,185,115)), Triple("Music","♫", Color.rgb(245,65,95)),
-            Triple("Phone","☎", Color.rgb(40,190,115)), Triple("Bluetooth","ᛒ", Color.rgb(45,125,245)),
-            Triple("Settings","⚙", Color.rgb(125,135,150)), Triple("Radio","◉", Color.rgb(245,155,45)),
-            Triple("Photos","✿", Color.rgb(245,105,115)), Triple("Files","▤", Color.rgb(65,145,235)),
-            Triple("Camera","◎", Color.rgb(90,100,115)), Triple("Calendar","14", Color.WHITE),
-            Triple("Car Link","↗", Color.rgb(40,145,245)), Triple("Apps","⋯", Color.rgb(115,120,140))
-        )
+        private val apps = loadApps()
+        private var page = 0
         private var downX = 0f
         private var downY = 0f
-        private fun rounded(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, alpha: Int = 255) {
-            val q = Paint(3).apply { this.color = color; this.alpha = alpha }
-            c.drawRoundRect(x, y, x+w, y+h, r, r, q)
-        }
-        private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE, bold: Boolean = false) {
-            val q = Paint(3).apply {
-                this.color = color; textSize = size
+        private val pages = maxOf(1, (apps.size + 11) / 12)
+        private val hk = Locale("zh", "HK")
+
+        private fun paint(color: Int, size: Float = 24f, bold: Boolean = false): Paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                textSize = size
                 typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
             }
-            c.drawText(s, x, y, q)
+
+        private fun rounded(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, alpha: Int = 255) {
+            val p = paint(color).apply { this.alpha = alpha }
+            c.drawRoundRect(x, y, x + w, y + h, r, r, p)
         }
+
+        private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE, bold: Boolean = false) {
+            c.drawText(s, x, y, paint(color, size, bold))
+        }
+
+        private fun launch(app: AppEntry) {
+            try {
+                val i = packageManager.getLaunchIntentForPackage(app.packageName)
+                if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                else Toast.makeText(context, "呢個程式暫時未能開啟", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "無法開啟「${app.title}」", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val c = canvas
             c.save()
             c.scale(width / 2000f, height / 1200f)
+
             val bg = Paint(3).apply {
                 shader = LinearGradient(0f, 0f, 2000f, 1200f,
-                    intArrayOf(Color.rgb(13,25,61), Color.rgb(42,58,119), Color.rgb(105,72,139)),
+                    intArrayOf(Color.rgb(12, 25, 62), Color.rgb(36, 63, 135), Color.rgb(95, 66, 137)),
                     null, Shader.TileMode.CLAMP)
             }
-            c.drawRect(0f,0f,2000f,1200f,bg)
+            c.drawRect(0f, 0f, 2000f, 1200f, bg)
             val glow = Paint(3).apply {
-                shader = RadialGradient(1450f,350f,850f,
-                    intArrayOf(0x8859A8FF.toInt(),0x0059A8FF),null,Shader.TileMode.CLAMP)
+                shader = RadialGradient(1450f, 350f, 850f,
+                    intArrayOf(0x8859A8FF.toInt(), 0x0059A8FF), null, Shader.TileMode.CLAMP)
             }
-            c.drawRect(0f,0f,2000f,1200f,glow)
+            c.drawRect(0f, 0f, 2000f, 1200f, glow)
 
-            label(c,"9:41",62f,58f,30f,bold=true)
-            label(c,"●  ●  Wi-Fi     100%",1740f,58f,25f,bold=true)
+            val time = SimpleDateFormat("HH:mm", hk).format(Date())
+            val date = SimpleDateFormat("M月d日 EEEE", hk).format(Date())
+            label(c, time, 65f, 58f, 30f, bold = true)
+            label(c, "Wi-Fi  ·  藍牙  ·  音量", 1590f, 58f, 25f, bold = true)
 
-            rounded(c,62f,105f,650f,270f,42f,0xFF253B70.toInt(),155)
-            label(c,"MONDAY, DECEMBER 14",105f,165f,25f,0xFFDCE8FF.toInt(),true)
-            label(c,"Good afternoon",105f,235f,49f,bold=true)
-            label(c,"Your day, at a glance.",105f,290f,25f,0xFFDCE8FF.toInt())
+            rounded(c, 62f, 105f, 650f, 270f, 42f, 0xFF253B70.toInt(), 155)
+            label(c, date, 105f, 165f, 27f, 0xFFDCE8FF.toInt(), true)
+            label(c, "你好，歡迎使用", 105f, 235f, 49f, bold = true)
+            label(c, "今日行程，一目了然。", 105f, 290f, 25f, 0xFFDCE8FF.toInt())
 
-            rounded(c,740f,105f,520f,270f,42f,0xFF263D72.toInt(),150)
-            label(c,"WEATHER",785f,160f,22f,0xFFDCE8FF.toInt(),true)
-            label(c,"☀",790f,270f,90f,0xFFFFD76A.toInt())
-            label(c,"24°",900f,255f,76f,bold=true)
-            label(c,"Clear skies",905f,305f,25f,0xFFDCE8FF.toInt())
+            rounded(c, 740f, 105f, 520f, 270f, 42f, 0xFF263D72.toInt(), 150)
+            label(c, "天氣", 785f, 160f, 25f, 0xFFDCE8FF.toInt(), true)
+            label(c, "☀", 790f, 270f, 90f, 0xFFFFD76A.toInt())
+            label(c, "--°", 900f, 255f, 76f, bold = true)
+            label(c, "天氣資料未連接", 905f, 305f, 25f, 0xFFDCE8FF.toInt())
 
-            rounded(c,1288f,105f,650f,270f,42f,0xFF263D72.toInt(),150)
-            label(c,"QUICK STATUS",1335f,160f,22f,0xFFDCE8FF.toInt(),true)
-            label(c,"Wi-Fi       Bluetooth       Audio",1335f,230f,27f)
-            label(c,"Connected       Ready            On",1335f,285f,22f,0xFFDCE8FF.toInt())
+            rounded(c, 1288f, 105f, 650f, 270f, 42f, 0xFF263D72.toInt(), 150)
+            label(c, "快速設定", 1335f, 160f, 25f, 0xFFDCE8FF.toInt(), true)
+            label(c, "網絡       藍牙       系統設定", 1335f, 230f, 27f)
+            label(c, "點擊右上角可開啟系統設定", 1335f, 285f, 22f, 0xFFDCE8FF.toInt())
 
-            val startX=145f
-            val startY=470f
-            val colGap=285f
-            val rowGap=205f
-            for (i in apps.indices) {
-                val a=apps[i]
-                val col=i%6
-                val row=i/6
-                val x=startX+col*colGap
-                val y=startY+row*rowGap
-                rounded(c,x,y,112f,112f,27f,a.third)
-                if (a.first=="Calendar") {
-                    label(c,"DEC",x+25f,y+32f,17f,0xFFE34E58.toInt(),true)
-                    label(c,"14",x+27f,y+82f,47f,0xFF30343B.toInt(),true)
-                } else {
-                    label(c,a.second,x+31f,y+76f,52f,bold=true)
-                }
-                val lp=Paint(3).apply { color=Color.WHITE; textSize=24f; textAlign=Paint.Align.CENTER }
-                c.drawText(a.first,x+56f,y+150f,lp)
+            val start = page * 12
+            val visible = apps.drop(start).take(12)
+            visible.forEachIndexed { index, app ->
+                val col = index % 6
+                val row = index / 6
+                val x = 145f + col * 285f
+                val y = 450f + row * 205f
+                rounded(c, x, y, 112f, 112f, 27f, 0xFF344D83.toInt(), 90)
+                c.save()
+                app.icon.setBounds((x + 17).toInt(), (y + 17).toInt(), (x + 95).toInt(), (y + 95).toInt())
+                app.icon.draw(c)
+                c.restore()
+                val p = paint(Color.WHITE, 24f).apply { textAlign = Paint.Align.CENTER }
+                val title = if (app.title.length > 9) app.title.take(8) + "…" else app.title
+                c.drawText(title, x + 56f, y + 150f, p)
             }
 
-            rounded(c,365f,945f,1270f,155f,48f,0xFFCBD9F4.toInt(),75)
-            rounded(c,370f,950f,1260f,145f,44f,0xFF172544.toInt(),105)
-            val dock=listOf("☎","♫","➤","⚙","▤","⋯")
-            val colors=listOf(0xFF38B875.toInt(),0xFFE84E6A.toInt(),0xFF3999F4.toInt(),0xFF7F8998.toInt(),0xFF4799E8.toInt(),0xFF77839B.toInt())
-            for(i in dock.indices) {
-                val x=430f+i*195f
-                rounded(c,x,970f,105f,105f,27f,colors[i])
-                label(c,dock[i],x+29f,1040f,49f,bold=true)
+            rounded(c, 365f, 900f, 1270f, 155f, 48f, 0xFFCBD9F4.toInt(), 75)
+            rounded(c, 370f, 905f, 1260f, 145f, 44f, 0xFF172544.toInt(), 105)
+            val dock = apps.take(6)
+            dock.forEachIndexed { i, app ->
+                val x = 430f + i * 195f
+                c.save()
+                app.icon.setBounds((x + 8).toInt(), 925, (x + 97).toInt(), 1014)
+                app.icon.draw(c)
+                c.restore()
             }
-            label(c,"●   ○   ○",930f,1160f,22f,0xFFEAF0FF.toInt())
+            val pageText = (1..pages).joinToString("   ") { if (it - 1 == page) "●" else "○" }
+            val pp = paint(0xFFEAF0FF.toInt(), 22f).apply { textAlign = Paint.Align.CENTER }
+            c.drawText(pageText, 1000f, 1120f, pp)
+            label(c, "點擊圖示開啟程式  ·  左右滑動切換頁面", 720f, 1160f, 22f, 0xFFEAF0FF.toInt())
             c.restore()
         }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            if(e.action==MotionEvent.ACTION_DOWN) { downX=e.x; downY=e.y; return true }
-            if(e.action==MotionEvent.ACTION_UP) {
-                val x=e.x*2000f/width
-                val y=e.y*1200f/height
-                if(abs(e.x-downX)>80f) { invalidate(); return true }
-                if(y in 450f..900f) {
-                    val col=((x-145f)/285f).toInt()
-                    val row=((y-470f)/205f).toInt()
-                    val index=row*6+col
-                    if(index in apps.indices) Toast.makeText(context,apps[index].first+" · Demo",Toast.LENGTH_SHORT).show()
-                } else if(y>930f) Toast.makeText(context,"Dock · Demo",Toast.LENGTH_SHORT).show()
+            val sx = width / 2000f
+            val sy = height / 1200f
+            if (e.action == MotionEvent.ACTION_DOWN) {
+                downX = e.x
+                downY = e.y
+                return true
+            }
+            if (e.action == MotionEvent.ACTION_UP) {
+                val dx = e.x - downX
+                if (abs(dx) > 80f) {
+                    page = if (dx < 0) (page + 1) % pages else (page - 1 + pages) % pages
+                    invalidate()
+                    return true
+                }
+                val x = e.x / sx
+                val y = e.y / sy
+                if (y in 420f..880f) {
+                    val col = ((x - 145f) / 285f).toInt()
+                    val row = ((y - 450f) / 205f).toInt()
+                    if (col in 0..5 && row in 0..1) {
+                        val index = page * 12 + row * 6 + col
+                        if (index in apps.indices) launch(apps[index])
+                    }
+                } else if (y in 900f..1060f) {
+                    val col = ((x - 430f) / 195f).toInt()
+                    if (col in 0..5 && col < apps.size) launch(apps[col])
+                } else if (x > 1280f && y < 390f) {
+                    try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+                }
                 return true
             }
             return true
