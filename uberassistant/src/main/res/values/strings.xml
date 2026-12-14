@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">讀取 Uber 訂單卡上可見的行程時間、方向及金額文字，並顯示輔助資訊。</string>
+</resources>
