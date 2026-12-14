@@ -21,25 +21,24 @@ class MainActivity : Activity() {
     private fun changeVolume(up: Boolean) {
         val stream = AudioManager.STREAM_MUSIC
         val before = audio.getStreamVolume(stream)
-        val direction = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        val max = audio.getStreamMaxVolume(stream)
+        val target = (before + if (up) 1 else -1).coerceIn(0, max)
         try {
-            audio.adjustSuggestedStreamVolume(
-                direction,
-                AudioManager.USE_DEFAULT_STREAM_TYPE,
-                AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND
-            )
+            audio.setStreamVolume(stream, target, AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND)
         } catch (_: Exception) {
-            audio.adjustStreamVolume(stream, direction,
-                AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND)
+            try {
+                audio.adjustStreamVolume(stream,
+                    if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    AudioManager.FLAG_SHOW_UI)
+            } catch (_: Exception) {}
         }
         val after = audio.getStreamVolume(stream)
-        val max = audio.getStreamMaxVolume(stream)
-        Toast.makeText(this,
-            (if (up) "音量＋已觸發" else "音量－已觸發") +
-                "｜媒體音量 $after/$max" +
-                if (after == before) "（媒體音量未變）" else "（已變更）",
-            Toast.LENGTH_SHORT
-        ).show()
+        val message = when {
+            audio.isVolumeFixed -> "車機回報：音量由系統／MCU 固定控制"
+            after != before -> "媒體音量 $after/$max"
+            else -> "媒體音量未變 ($after/$max)，需要檢查車機音量介面"
+        }
+        Toast.makeText(this, (if (up) "音量＋  " else "音量－  ") + message, Toast.LENGTH_SHORT).show()
     }
     private fun goHome() {
         // Stay inside this launcher; do not hand off to the factory HOME app.
@@ -71,6 +70,13 @@ class MainActivity : Activity() {
         }
     }
     private var homeCanvas: HomeCanvas? = null
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        homeCanvas?.showHome()
+        homeCanvas?.invalidate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
