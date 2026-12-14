@@ -19,12 +19,24 @@ import kotlin.math.abs
 class MainActivity : Activity() {
     private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
     private fun changeVolume(up: Boolean) {
-        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-            if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+        val stream = AudioManager.STREAM_MUSIC
+        val before = audio.getStreamVolume(stream)
+        audio.adjustStreamVolume(
+            stream,
+            if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+            AudioManager.FLAG_SHOW_UI or AudioManager.FLAG_PLAY_SOUND
+        )
+        val after = audio.getStreamVolume(stream)
+        val max = audio.getStreamMaxVolume(stream)
+        Toast.makeText(this, "媒體音量：$after / $max" +
+            if (after == before) "（數值未改變）" else "", Toast.LENGTH_SHORT).show()
     }
     private fun goHome() {
-        try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
-        catch (_: Exception) { Toast.makeText(this, "未能返回主畫面", Toast.LENGTH_SHORT).show() }
+        // Stay inside this launcher; do not hand off to the factory HOME app.
+        homeCanvas?.let {
+            it.showHome()
+            it.invalidate()
+        }
     }
     private fun openAccessibilitySettings() {
         try {
@@ -36,11 +48,14 @@ class MainActivity : Activity() {
     }
 
     private fun goBack() {
-        if (!BackAccessibilityService.performBack()) {
-            Toast.makeText(this, "請啟用「車載主畫面返回服務」以使用跨 App 返回", Toast.LENGTH_LONG).show()
-            openAccessibilitySettings()
+        val canvas = homeCanvas
+        if (canvas != null) {
+            canvas.showHome()
+            canvas.invalidate()
         }
     }
+    private var homeCanvas: HomeCanvas? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -49,7 +64,8 @@ class MainActivity : Activity() {
             or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
-        setContentView(HomeCanvas())
+        homeCanvas = HomeCanvas()
+        setContentView(homeCanvas)
     }
 
     private data class AppEntry(val title: String, val packageName: String, val icon: Drawable)
@@ -107,6 +123,11 @@ class MainActivity : Activity() {
 
         private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int = Color.WHITE, bold: Boolean = false) {
             c.drawText(s, x, y, paint(color, size, bold))
+        }
+
+        fun showHome() {
+            page = 0
+            controlCenter = false
         }
 
         private fun launch(app: AppEntry) {
@@ -241,8 +262,8 @@ class MainActivity : Activity() {
                     when {
                         x in 580f..790f -> goHome()
                         x in 790f..1010f -> goBack()
-                        x in 1020f..1110f -> changeVolume(false)
-                        x in 1200f..1300f -> changeVolume(true)
+                        x in 990f..1145f -> changeVolume(false)
+                        x in 1160f..1325f -> changeVolume(true)
                         x in 1300f..1500f -> try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
                     }
                 } else if (controlCenter) {
