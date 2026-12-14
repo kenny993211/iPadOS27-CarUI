@@ -26,10 +26,19 @@ class MainActivity : Activity() {
         try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
         catch (_: Exception) { Toast.makeText(this, "未能返回主畫面", Toast.LENGTH_SHORT).show() }
     }
+    private fun openAccessibilitySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (_: Exception) {
+            Toast.makeText(this, "車機未提供無障礙設定入口，請使用系統設定", Toast.LENGTH_LONG).show()
+            try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+        }
+    }
+
     private fun goBack() {
         if (!BackAccessibilityService.performBack()) {
-            Toast.makeText(this, "請先在無障礙設定啟用「車載主畫面返回服務」", Toast.LENGTH_LONG).show()
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+            Toast.makeText(this, "請啟用「車載主畫面返回服務」以使用跨 App 返回", Toast.LENGTH_LONG).show()
+            openAccessibilitySettings()
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -203,7 +212,10 @@ class MainActivity : Activity() {
                 rounded(c, 1305f, 630f, 565f, 125f, 28f, 0xFF385A91.toInt(), 180)
                 label(c, "螢幕亮度", 1340f, 685f, 27f, bold = true)
                 label(c, "前往系統顯示設定調整", 1340f, 730f, 23f)
-                label(c, "點擊面板以外位置關閉", 1340f, 850f, 22f, 0xFFDCE8FF.toInt())
+                rounded(c, 1305f, 785f, 565f, 105f, 26f, 0xFF5476B0.toInt(), 220)
+                label(c, "啟用返回功能", 1340f, 830f, 28f, bold = true)
+                label(c, "前往 Android 無障礙設定", 1340f, 868f, 21f, 0xFFDCE8FF.toInt())
+                label(c, "點擊面板以外位置關閉", 1340f, 920f, 20f, 0xFFDCE8FF.toInt())
             }
             c.restore()
         }
@@ -243,6 +255,8 @@ class MainActivity : Activity() {
                         try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
                     } else if (x in 1300f..1900f && y in 610f..780f) {
                         try { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) } catch (_: Exception) {}
+                    } else if (x in 1300f..1900f && y in 770f..900f) {
+                        openAccessibilitySettings()
                     } else { controlCenter = false; invalidate() }
                 } else if (x > 1500f && y < 390f) {
                     controlCenter = true
