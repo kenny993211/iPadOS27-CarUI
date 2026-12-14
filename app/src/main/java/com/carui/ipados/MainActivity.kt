@@ -257,7 +257,7 @@ class MainActivity : Activity() {
                 } else if (y in 900f..1060f) {
                     val col = ((x - 430f) / 195f).toInt()
                     if (col in 0..5 && col < apps.size) launch(apps[col])
-
+                }
                 return true
             }
             return true
